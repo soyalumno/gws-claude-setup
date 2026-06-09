@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Google Workspace CLI（gws）を Claude Code から使えるようにする手順書</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --ink:#1f2937; --sub:#5b6776;
+    --accent:#2563eb; --accent-soft:#e8f0fe; --line:#e3e8ef;
+    --ok:#16a34a; --warn:#d97706; --warn-bg:#fff7ed; --tip:#0891b2; --tip-bg:#ecfeff;
+    --code-bg:#0f172a; --code-ink:#e2e8f0; --num:#2563eb;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;
+    line-height:1.85; font-size:16px;
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:0 20px 80px;}
+  header{
+    background:linear-gradient(135deg,#2563eb,#1e40af);
+    color:#fff; padding:48px 24px 40px; text-align:center;
+    border-radius:0 0 28px 28px; box-shadow:0 10px 30px rgba(37,99,235,.18);
+  }
+  header .eyebrow{font-size:13px; letter-spacing:.12em; opacity:.85; margin:0 0 10px;}
+  header h1{font-size:26px; margin:0 0 14px; line-height:1.5;}
+  header p{margin:0 auto; max-width:620px; font-size:15px; opacity:.95;}
+  .meta{margin-top:18px; font-size:12.5px; opacity:.8;}
+
+  .intro{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:22px 24px; margin:28px 0; box-shadow:0 2px 10px rgba(15,23,42,.04);
+  }
+  .intro h2{margin:0 0 10px; font-size:18px;}
+  .intro p{margin:0 0 8px; color:var(--sub); font-size:14.5px;}
+
+  .what{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:18px 0;}
+  .what .box{background:var(--accent-soft); border-radius:12px; padding:14px 16px; font-size:14px;}
+  .what .box b{display:block; margin-bottom:4px; color:var(--accent);}
+  @media(max-width:560px){ .what{grid-template-columns:1fr;} }
+
+  .roadmap{
+    background:#fff; border:1px solid var(--line); border-radius:16px;
+    padding:20px 24px; margin:24px 0; font-size:14px;
+  }
+  .roadmap h3{margin:0 0 14px; font-size:16px;}
+  .roadmap ol{margin:0; padding-left:0; list-style:none; counter-reset:rm;}
+  .roadmap li{position:relative; padding:8px 0 8px 42px; counter-increment:rm; border-bottom:1px dashed var(--line);}
+  .roadmap li:last-child{border-bottom:none;}
+  .roadmap li::before{
+    content:counter(rm); position:absolute; left:0; top:7px;
+    width:28px; height:28px; background:var(--accent); color:#fff;
+    border-radius:50%; text-align:center; line-height:28px; font-weight:700; font-size:14px;
+  }
+
+  section.step{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:8px 26px 24px; margin:26px 0; box-shadow:0 2px 12px rgba(15,23,42,.05);
+  }
+  .step-head{display:flex; align-items:center; gap:14px; margin:18px 0 6px;}
+  .step-badge{
+    flex:0 0 auto; width:40px; height:40px; background:var(--accent); color:#fff;
+    border-radius:12px; display:flex; align-items:center; justify-content:center;
+    font-size:19px; font-weight:700;
+  }
+  .step-head h2{margin:0; font-size:19px;}
+  .step-head .sub{margin:2px 0 0; font-size:13px; color:var(--sub);}
+  .step > p{color:#374151; font-size:15px;}
+
+  h3.sub-h{font-size:15px; margin:22px 0 6px; padding-left:12px; border-left:4px solid var(--accent);}
+
+  pre{
+    background:var(--code-bg); color:var(--code-ink); border-radius:12px;
+    padding:16px 18px; overflow-x:auto; font-size:13.5px; line-height:1.7;
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+    margin:10px 0; position:relative;
+  }
+  pre .cmt{color:#7c8aa5;}
+  code.inline{
+    background:#eef2f7; color:#b91c1c; padding:2px 7px; border-radius:6px;
+    font-size:13.5px; font-family:"SFMono-Regular",Consolas,Menlo,monospace;
+  }
+
+  .callout{border-radius:12px; padding:14px 16px 14px 46px; margin:16px 0; font-size:14px; position:relative;}
+  .callout::before{position:absolute; left:14px; top:13px; font-size:18px;}
+  .callout.tip{background:var(--tip-bg); border:1px solid #a5f3fc;}
+  .callout.tip::before{content:"💡";}
+  .callout.warn{background:var(--warn-bg); border:1px solid #fed7aa;}
+  .callout.warn::before{content:"⚠️";}
+  .callout.ok{background:#f0fdf4; border:1px solid #bbf7d0;}
+  .callout.ok::before{content:"✅";}
+  .callout b{color:var(--ink);}
+
+  .choice{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:12px 0;}
+  @media(max-width:560px){ .choice{grid-template-columns:1fr;} }
+  .choice .opt{border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:#fafbfd;}
+  .choice .opt.best{border-color:var(--accent); background:var(--accent-soft);}
+  .choice .opt h4{margin:0 0 6px; font-size:14.5px;}
+  .choice .opt .tag{display:inline-block; font-size:11px; background:var(--accent); color:#fff; padding:2px 8px; border-radius:20px; margin-bottom:6px;}
+  .choice .opt p{margin:0; font-size:13px; color:var(--sub);}
+
+  table{width:100%; border-collapse:collapse; margin:14px 0; font-size:13.5px;}
+  th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top;}
+  th{background:#f1f5f9; font-weight:600;}
+  td code{background:#eef2f7; padding:1px 6px; border-radius:5px; font-size:12.5px; color:#b91c1c;}
+
+  .faq{background:#fff; border:1px solid var(--line); border-radius:16px; padding:8px 24px 20px; margin:26px 0;}
+  .faq h2{font-size:19px;}
+  details{border-bottom:1px solid var(--line); padding:8px 0;}
+  details:last-child{border-bottom:none;}
+  summary{cursor:pointer; font-weight:600; font-size:15px; padding:8px 0; list-style:none;}
+  summary::before{content:"❓ "; }
+  summary::-webkit-details-marker{display:none;}
+  details p{margin:6px 0 12px; color:#374151; font-size:14px;}
+
+  footer{text-align:center; color:var(--sub); font-size:12.5px; margin-top:40px; line-height:1.7;}
+  footer a{color:var(--accent);}
+  .glossary dt{font-weight:700; margin-top:10px; font-size:14px;}
+  .glossary dd{margin:2px 0 0; color:var(--sub); font-size:13.5px;}
+</style>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">SETUP GUIDE</p>
+  <h1>Google Workspace CLI（gws）を<br>Claude Code から使えるようにする手順書</h1>
+  <p>パソコンに「gws」という道具を入れて、Claude Code から Gmail・スプレッドシート・カレンダーなどを操作できるようにします。専門知識がなくても、上から順番にコピー＆貼り付けしていけば完了します。</p>
+  <p class="meta">対象：macOS / 所要時間：約20〜30分 ／ 最終更新：2026-06-09</p>
+</header>
+
+<div class="wrap">
+
+  <!-- イントロ -->
+  <div class="intro">
+    <h2>🤔 そもそも何ができるようになるの？</h2>
+    <p>「gws（ジー・ダブリュー・エス）」は、Googleのいろいろなサービス（Gmail・Drive・スプレッドシート・カレンダーなど）を<strong>文字のコマンド1行で操作できる道具</strong>です。これをパソコンに入れておくと、Claude Code に「明日の予定を教えて」「このスプレッドシートに書き込んで」とお願いするだけで、Claude が裏側で gws を使って実際に作業してくれるようになります。</p>
+    <div class="what">
+      <div class="box"><b>📧 Gmail</b>メールの確認・送信・返信</div>
+      <div class="box"><b>📅 カレンダー</b>予定の確認・追加</div>
+      <div class="box"><b>📊 スプレッドシート</b>セルの読み書き</div>
+      <div class="box"><b>📁 Drive</b>ファイルの検索・アップロード</div>
+    </div>
+    <p style="margin-top:6px;font-size:13px;">※ gws は Google の「公式サポート対象外」のツールです（GitHub上で公開されている便利ツール、という位置づけ）。</p>
+  </div>
+
+  <!-- ロードマップ -->
+  <div class="roadmap">
+    <h3>🗺️ 全体の流れ（この4ステップだけ）</h3>
+    <ol>
+      <li><b>準備をする</b> — パソコンに必要な土台があるか確認します</li>
+      <li><b>gws を入れる（インストール）</b> — 道具そのものをパソコンに入れます</li>
+      <li><b>Googleアカウントとつなぐ（認証）</b> — あなたのGoogleアカウントを使う許可を出します</li>
+      <li><b>Claude Code とつなぐ</b> — Claude が gws を呼べるように設定します</li>
+    </ol>
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="step">
+    <div class="step-head">
+      <div class="step-badge">1</div>
+      <div>
+        <h2>準備をする</h2>
+        <p class="sub">作業に必要な「土台」が入っているか確認します</p>
+      </div>
+    </div>
+
+    <p>まず、パソコンに以下の2つがあるか確認します。どちらも「ターミナル」というアプリを使って確認します。</p>
+
+    <div class="callout tip">
+      <b>「ターミナル」って何？</b><br>
+      文字でパソコンに命令するためのアプリです。macなら、画面右上の🔍（虫めがね）を押して「ターミナル」と打つと出てきます。開いたら、これから出てくる黒い枠の文字をコピーして貼り付け、Enterキーを押すだけです。
+    </div>
+
+    <h3 class="sub-h">① Node.js（ノードジェイエス）が入っているか</h3>
+    <p>gws を動かすのに必要な土台です。下のコマンドを貼り付けてEnterを押してください。</p>
+    <pre>node -v</pre>
+    <p><code class="inline">v18.0.0</code> のように数字が出ればOKです（18以上ならそのまま進めます）。<br>
+    「command not found」と出たら、まだ入っていません。<a href="https://nodejs.org/ja" target="_blank">Node.js公式サイト</a>から「LTS版」をダウンロードしてインストールしてください。</p>
+
+    <h3 class="sub-h">② gcloud（ジークラウド）が入っているか</h3>
+    <p>次のステップの「認証」を一番カンタンにするために使います。</p>
+    <pre>gcloud --version</pre>
+    <p>バージョン番号が出ればOK。出ない場合は <a href="https://cloud.google.com/sdk/docs/install?hl=ja" target="_blank">Google Cloud CLI</a> からインストールできます。</p>
+    <div class="callout warn">
+      gcloud が無くても gws は使えますが、その場合は認証作業（ステップ3）が少し手間になります。可能なら入れておくのがおすすめです。
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="step">
+    <div class="step-head">
+      <div class="step-badge">2</div>
+      <div>
+        <h2>gws を入れる（インストール）</h2>
+        <p class="sub">道具そのものをパソコンに入れます</p>
+      </div>
+    </div>
+
+    <p>入れ方はいくつかありますが、Macなら下の<strong>どちらか1つ</strong>を選べばOKです。迷ったら「方法A」がおすすめです。</p>
+
+    <div class="choice">
+      <div class="opt best">
+        <span class="tag">おすすめ</span>
+        <h4>方法A：Homebrew で入れる</h4>
+        <p>Mac定番の入れ方。1行で完了します（Homebrew が入っている場合）。</p>
+      </div>
+      <div class="opt">
+        <h4>方法B：npm で入れる</h4>
+        <p>ステップ1でNode.jsを入れた人はこちらでもOK。</p>
+      </div>
+    </div>
+
+    <h3 class="sub-h">方法A：Homebrew を使う</h3>
+    <pre>brew install googleworkspace-cli</pre>
+
+    <h3 class="sub-h">方法B：npm を使う</h3>
+    <pre>npm install -g @googleworkspace/cli</pre>
+
+    <p style="margin-top:18px;">入れ終わったら、ちゃんと入ったか確認します。</p>
+    <pre>gws --version</pre>
+    <div class="callout ok">
+      バージョン番号が表示されれば、インストール成功です！🎉
+    </div>
+    <div class="callout warn">
+      もし <code class="inline">command not found: gws</code> と出たら、ターミナルを一度閉じて開き直してから、もう一度試してください。それでも出ない場合はステップ5（困ったとき）を見てください。
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="step">
+    <div class="step-head">
+      <div class="step-badge">3</div>
+      <div>
+        <h2>Googleアカウントとつなぐ（認証）</h2>
+        <p class="sub">gws に「あなたのGoogleを使っていいよ」と許可を出します</p>
+      </div>
+    </div>
+
+    <p>gws があなたのGmailやカレンダーを操作するには、最初に「許可」を出す必要があります。これを<strong>認証（にんしょう）</strong>と呼びます。一度やれば、しばらくは再設定不要です。</p>
+
+    <h3 class="sub-h">いちばんカンタンな方法（gcloud がある人）</h3>
+    <p>下のコマンドを1つ実行すると、必要な準備をまとめて自動でやってくれます。</p>
+    <pre>gws auth setup</pre>
+    <p>実行すると、ブラウザが自動で開いて「Googleにログインしてください」という画面が出ます。<strong>いつも使っているGoogleアカウントを選んでログイン</strong>し、「許可」を押してください。</p>
+    <div class="callout tip">
+      2回目以降のログインや、許可をやり直したいときは、下のコマンドを使います。<br>
+      <pre style="margin-top:8px;">gws auth login</pre>
+    </div>
+
+    <h3 class="sub-h">うまくいったか確認する</h3>
+    <p>試しに、自分のカレンダーの予定を表示してみましょう。</p>
+    <pre>gws calendar calendarList list</pre>
+    <div class="callout ok">
+      カレンダーの一覧が文字でズラッと出てくれば、認証は成功しています。
+    </div>
+
+    <div class="callout warn">
+      <b>「テストユーザー」の登録を求められたら？</b><br>
+      Googleのセキュリティ画面で「このアプリは確認されていません」と出ることがあります。その場合は画面の案内に沿って、<strong>自分のメールアドレスを「テストユーザー」として登録</strong>すれば進めます。自分専用に使う分には問題ありません。
+    </div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="step">
+    <div class="step-head">
+      <div class="step-badge">4</div>
+      <div>
+        <h2>Claude Code とつなぐ</h2>
+        <p class="sub">Claude が gws を呼び出せるようにします</p>
+      </div>
+    </div>
+
+    <p>実はここが一番カンタンです。Claude Code は、パソコンに入っているコマンドをそのまま使えるので、<strong>ステップ3まで終わっていれば、もう Claude は gws を使えます。</strong></p>
+    <p>あとは「毎回出てくる確認ダイアログ」を減らす設定をしておくと、ぐっと快適になります。</p>
+
+    <h3 class="sub-h">① まずは Claude にお願いしてみる</h3>
+    <p>Claude Code を開いて、ふつうの言葉でお願いしてみてください。</p>
+    <pre><span class="cmt"># Claude Code への話しかけ例</span>
+gws を使って、今日のカレンダーの予定を教えて</pre>
+    <p>Claude が裏側で <code class="inline">gws calendar ...</code> のようなコマンドを実行し、結果を日本語で教えてくれます。</p>
+
+    <h3 class="sub-h">② 確認ダイアログを減らす（任意）</h3>
+    <p>Claude Code は、コマンドを実行する前に「実行していい？」と毎回聞いてきます。gws は何度も使うので、<strong>「gws のコマンドはいつも許可」</strong>と設定しておくと便利です。</p>
+    <p>Claude Code の設定ファイル <code class="inline">.claude/settings.json</code> に、次の1行を「許可リスト」として加えます。</p>
+    <pre>{
+  "permissions": {
+    "allow": [
+      <span class="cmt">// ↓ この1行を加える</span>
+      "Bash(gws *)"
+    ]
+  }
+}</pre>
+    <div class="callout tip">
+      この設定がよく分からない場合は、<strong>Claude Code に「gws のコマンドを毎回許可するように設定して」とお願いするだけ</strong>でも大丈夫です。Claude が設定ファイルを書き換えてくれます。
+    </div>
+
+    <div class="callout ok">
+      これで完了です！ あとは普段どおり、Claude に「メール確認して」「スプレッドシートに書いて」とお願いすれば、gws を通して実際に作業してくれます。🎉
+    </div>
+  </section>
+
+  <!-- 使い方の例 -->
+  <section class="step">
+    <div class="step-head">
+      <div class="step-badge">＋</div>
+      <div>
+        <h2>こんな使い方ができます</h2>
+        <p class="sub">Claude へのお願いの例（ふつうの言葉でOK）</p>
+      </div>
+    </div>
+    <table>
+      <tr><th>やりたいこと</th><th>Claude への話しかけ方の例</th></tr>
+      <tr><td>未読メールの確認</td><td>「未読のメールを要約して教えて」</td></tr>
+      <tr><td>予定の追加</td><td>「明日の14時に1時間、打ち合わせの予定を入れて」</td></tr>
+      <tr><td>スプレッドシートに書く</td><td>「このスプレッドシートのA1に〇〇と書いて」</td></tr>
+      <tr><td>ファイル検索</td><td>「Driveから『請求書』という名前のファイルを探して」</td></tr>
+    </table>
+    <div class="callout tip">
+      コマンドの細かい書き方を覚える必要はありません。<strong>やりたいことを日本語で伝えるだけ</strong>で、Claude が適切な gws コマンドを組み立てて実行します。
+    </div>
+  </section>
+
+  <!-- FAQ / 困ったとき -->
+  <div class="faq">
+    <h2>🆘 困ったとき（よくある質問）</h2>
+
+    <details>
+      <summary><code>command not found: gws</code> と出る</summary>
+      <p>gws がうまく入っていないか、パソコンが置き場所を見つけられていません。まず<strong>ターミナルを一度閉じて開き直し</strong>、もう一度 <code class="inline">gws --version</code> を試してください。それでもダメなら、ステップ2のインストールをもう一度実行してみてください。</p>
+    </details>
+
+    <details>
+      <summary>認証で「このアプリは確認されていません」と出る</summary>
+      <p>Googleの安全確認の画面です。自分専用に使う分には問題ありません。画面の「詳細」→「（プロジェクト名）に移動」を押すか、Google Cloudの設定で<strong>自分のメールアドレスを「テストユーザー」に追加</strong>すれば進めます。</p>
+    </details>
+
+    <details>
+      <summary>しばらく使っていたら急に動かなくなった</summary>
+      <p>認証の有効期限が切れた可能性があります。もう一度 <code class="inline">gws auth login</code> を実行してログインし直してください。</p>
+    </details>
+
+    <details>
+      <summary>Claude が gws を使ってくれない</summary>
+      <p>ターミナルで <code class="inline">gws --version</code> が動くか、まず確認してください。ターミナルで動くのに Claude で使われない場合は、Claude Code を再起動するか、「gws を使って〜して」と<strong>はっきり「gws を使って」と添える</strong>とうまくいきます。</p>
+    </details>
+
+    <details>
+      <summary>会社や共有のパソコンでも使える？</summary>
+      <p>使えますが、認証であなたのGoogleアカウントとつながるため、<strong>他の人も触るパソコンでは注意</strong>が必要です。自分専用の端末で使うのが安心です。</p>
+    </details>
+  </div>
+
+  <!-- 用語集 -->
+  <section class="step">
+    <div class="step-head">
+      <div class="step-badge">📖</div>
+      <div>
+        <h2>ちょっと用語集</h2>
+        <p class="sub">出てきた言葉のかんたんな意味</p>
+      </div>
+    </div>
+    <dl class="glossary">
+      <dt>CLI（シー・エル・アイ）</dt>
+      <dd>文字のコマンドでパソコンを操作する仕組み。gws もそのひとつ。</dd>
+      <dt>ターミナル</dt>
+      <dd>コマンドを打ち込むためのアプリ。文字でパソコンに命令する窓口。</dd>
+      <dt>インストール</dt>
+      <dd>アプリや道具をパソコンに入れること。</dd>
+      <dt>認証（にんしょう）</dt>
+      <dd>「このアプリにあなたのGoogleを使わせていいですか？」の許可を出す手続き。</dd>
+      <dt>コマンド</dt>
+      <dd>パソコンへの命令文。<code class="inline">gws calendar ...</code> のような1行のこと。</dd>
+    </dl>
+  </section>
+
+  <footer>
+    <p>参考リンク：<a href="https://github.com/googleworkspace/cli" target="_blank">Google Workspace CLI（GitHub）</a></p>
+    <p>※ gws は Google の公式サポート対象外のツールです。v1.0 になる前は仕様が変わることがあります。<br>
+    うまくいかないときは、この手順書ごと Claude Code に見せて「ここで詰まった」と相談するのが一番の近道です。</p>
+  </footer>
+
+</div>
+</body>
+</html>
